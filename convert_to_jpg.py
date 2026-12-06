@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-• Convert all .webp and .png files in the current directory to .jpg
+• Convert all .webp, .png and .avif files in the current directory to .jpg
   (largest dimension = 600 px), making transparent areas white,
   then delete the originals.
 • Resize all existing .jpg/.jpeg files so their largest dimension is 600 px
@@ -12,6 +12,8 @@
   they lack are spliced in.
 
 Requires: Pillow  (pip install pillow)
+          .avif needs a Pillow build with AVIF support; without it those
+          files are skipped with a warning.
 """
 
 import os
@@ -21,7 +23,7 @@ from datetime import datetime
 from io import BytesIO
 from pathlib import Path
 
-from PIL import ExifTags, Image, ImageCms, ImageOps
+from PIL import ExifTags, Image, ImageCms, ImageOps, features
 
 MAX_DIM = 600
 JPEG_OPTS = dict(format="JPEG", quality=90, optimize=True, progressive=True)
@@ -259,11 +261,17 @@ def add_missing_metadata(path: Path) -> list[str]:
     return list(added)
 
 
-# ---- 1) convert .webp / .png → .jpg ----------------------------------------
+# ---- 1) convert .webp / .png / .avif → .jpg --------------------------------
+SOURCE_EXTS = {".webp", ".png", ".avif"}
+if not features.check("avif"):
+    SOURCE_EXTS.discard(".avif")
+    if any(p.suffix.lower() == ".avif" for p in Path(".").iterdir()):
+        print("warning: this Pillow build cannot read AVIF, .avif files are skipped")
+
 created_jpgs = set()
 
 for src_path in sorted(Path(".").iterdir()):
-    if src_path.suffix.lower() not in {".webp", ".png"}:
+    if src_path.suffix.lower() not in SOURCE_EXTS:
         continue
 
     with Image.open(src_path) as im:
